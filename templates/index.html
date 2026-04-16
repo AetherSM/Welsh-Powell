@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧体育馆预约系统 - Welsh-Powell 算法支持</title>
+    <!-- Tailwind CSS & DaisyUI -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.4.19/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .hero-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .color-chip {
+            width: 12px;
+            height: 12px;
+            border-radius: 9999px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+    <!-- Navbar -->
+    <div class="navbar bg-base-100 shadow-md px-4 md:px-12 sticky top-0 z-50">
+        <div class="flex-1">
+            <a class="text-2xl font-bold flex items-center gap-2">
+                <i data-lucide="dumbbell" class="text-primary"></i>
+                <span class="bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">智慧场馆</span>
+            </a>
+        </div>
+        <div class="flex-none gap-4">
+            <div id="userInfo" class="hidden flex items-center gap-4">
+                <span id="welcomeMsg" class="font-medium text-gray-700"></span>
+                <button onclick="logout()" class="btn btn-ghost btn-sm text-error">登出</button>
+            </div>
+            <button id="loginBtn" onclick="loginModal.showModal()" class="btn btn-primary btn-sm">登录 / 注册</button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        
+        <!-- Hero Section -->
+        <section class="hero rounded-3xl overflow-hidden mb-12 shadow-2xl relative">
+            <div class="hero-content text-center py-16 px-6 hero-gradient text-white w-full">
+                <div class="max-w-2xl">
+                    <h1 class="text-5xl font-extrabold mb-6">更智能的体育馆预约体验</h1>
+                    <p class="text-lg opacity-90 mb-8">结合 Welsh-Powell 图着色算法，实现场地冲突检测与最优排期。提升资源利用率，告别冲突烦恼。</p>
+                    <div class="flex justify-center gap-4">
+                        <a href="#venues" class="btn btn-white text-primary hover:bg-white hover:opacity-90">立即预约</a>
+                        <button onclick="infoModal.showModal()" class="btn btn-outline border-white text-white hover:bg-white/10">了解算法</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Venues Section -->
+        <section id="venues" class="mb-12">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-3xl font-bold flex items-center gap-2">
+                    <i data-lucide="map-pin" class="text-primary"></i> 场地列表
+                </h2>
+                <div class="badge badge-primary badge-outline p-4">实时可用资源</div>
+            </div>
+            <div id="venueList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Venue cards will be injected here -->
+            </div>
+        </section>
+
+        <!-- Reservations Section (Conditional) -->
+        <section id="reservationsSection" class="hidden mb-12 bg-white rounded-3xl p-8 shadow-sm">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold flex items-center gap-2">
+                    <i data-lucide="calendar-check" class="text-primary"></i> 我的预约
+                </h2>
+                <div id="adminPanel" class="hidden">
+                    <div class="alert bg-indigo-50 border border-indigo-100 text-indigo-700 p-3 mb-3">
+                        <span id="adminPermissionsText" class="text-sm">管理员权限：</span>
+                    </div>
+                    <button onclick="autoAssign()" class="btn btn-secondary btn-sm flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i> Welsh-Powell 智能分配
+                    </button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="table w-full">
+                    <thead>
+                        <tr class="bg-gray-100">
+                            <th>场地</th>
+                            <th>开始时间</th>
+                            <th>结束时间</th>
+                            <th>颜色组</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reservationList">
+                        <!-- Reservations will be injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="coloringSection" class="hidden mb-12 bg-white rounded-3xl p-8 shadow-sm">
+            <h3 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                <i data-lucide="palette" class="text-secondary"></i> 图着色结果展示
+            </h3>
+            <p id="graphStats" class="text-sm text-gray-600 mb-4"></p>
+            <div id="coloringGroups" class="space-y-3"></div>
+        </section>
+    </main>
+
+    <!-- Modals -->
+    <!-- Auth Modal (Combined Login/Register) -->
+    <dialog id="loginModal" class="modal">
+        <div class="modal-box max-w-sm">
+            <div id="loginView">
+                <h3 class="font-bold text-2xl mb-6 text-center">用户登录</h3>
+                <form id="loginForm" class="space-y-4">
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">用户名</span></label>
+                        <input type="text" name="username" placeholder="请输入用户名" class="input input-bordered w-full" required />
+                    </div>
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">密码</span></label>
+                        <input type="password" name="password" placeholder="请输入密码" class="input input-bordered w-full" required />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-full mt-4">登录</button>
+                    <p class="text-center text-sm mt-4 text-gray-600">
+                        还没有账号？<a href="javascript:void(0)" onclick="toggleAuthView('register')" class="text-primary hover:underline">立即注册</a>
+                    </p>
+                </form>
+            </div>
+            <div id="registerView" class="hidden">
+                <h3 class="font-bold text-2xl mb-6 text-center">新用户注册</h3>
+                <form id="registerForm" class="space-y-4">
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">用户名</span></label>
+                        <input type="text" name="username" placeholder="建议使用字母数字组合" class="input input-bordered w-full" required />
+                    </div>
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">电子邮箱</span></label>
+                        <input type="email" name="email" placeholder="可选，用于找回密码" class="input input-bordered w-full" />
+                    </div>
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">密码</span></label>
+                        <input type="password" name="password" placeholder="请输入密码" class="input input-bordered w-full" required />
+                    </div>
+                    <button type="submit" class="btn btn-secondary w-full mt-4">完成注册</button>
+                    <p class="text-center text-sm mt-4 text-gray-600">
+                        已有账号？<a href="javascript:void(0)" onclick="toggleAuthView('login')" class="text-primary hover:underline">去登录</a>
+                    </p>
+                </form>
+            </div>
+            <div class="modal-action">
+                <form method="dialog"><button class="btn btn-ghost btn-sm">关闭</button></form>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Reserve Modal -->
+    <dialog id="reserveModal" class="modal">
+        <div class="modal-box">
+            <h3 class="font-bold text-2xl mb-4">预约场地: <span id="modalVenueName"></span></h3>
+            <form id="reserveForm" class="space-y-4">
+                <input type="hidden" id="modalVenueId" />
+                <div class="form-control">
+                    <label class="label"><span class="label-text">开始时间</span></label>
+                    <input type="datetime-local" id="startTime" class="input input-bordered w-full" required />
+                </div>
+                <div class="form-control">
+                    <label class="label"><span class="label-text">结束时间</span></label>
+                    <input type="datetime-local" id="endTime" class="input input-bordered w-full" required />
+                </div>
+                <button type="submit" class="btn btn-primary w-full">确认预约申请</button>
+            </form>
+            <div class="modal-action">
+                <form method="dialog"><button class="btn btn-ghost btn-sm">取消</button></form>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Info Modal -->
+    <dialog id="infoModal" class="modal">
+        <div class="modal-box max-w-2xl">
+            <h3 class="font-bold text-2xl mb-4">关于 Welsh-Powell 算法</h3>
+            <div class="prose max-w-none">
+                <p>Welsh-Powell 算法是一种用于图着色的贪心算法。在体育馆预约系统中，我们利用它解决场地分配冲突问题：</p>
+                <ul>
+                    <li><strong>顶点：</strong> 每个预约请求。</li>
+                    <li><strong>边：</strong> 如果两个预约的时间段重叠，则它们之间存在一条边。</li>
+                    <li><strong>颜色：</strong> 每一组相同颜色的预约表示它们之间没有冲突，可以被安排在同一个场地或同一时间段。</li>
+                </ul>
+                <p>管理员一键“智能分配”后，系统会自动通过该算法优化排期，最大限度地减少冲突，并提高场地周转效率。</p>
+            </div>
+            <div class="modal-action">
+                <form method="dialog"><button class="btn btn-primary">了解</button></form>
+            </div>
+        </div>
+    </dialog>
+
+    <footer class="footer footer-center p-10 bg-base-200 text-base-content rounded mt-12">
+        <div class="grid grid-flow-col gap-4">
+            <a class="link link-hover">关于我们</a>
+            <a class="link link-hover">服务条款</a>
+            <a class="link link-hover">联系支持</a>
+        </div>
+        <div>
+            <div class="grid grid-flow-col gap-4">
+                <i data-lucide="twitter"></i>
+                <i data-lucide="facebook"></i>
+                <i data-lucide="instagram"></i>
+            </div>
+        </div>
+        <div>
+            <p>Copyright © 2024 - 智慧场馆预约系统 - Welsh-Powell 创新应用</p>
+        </div>
+    </footer>
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        let currentUser = null;
+        let lastAssignment = {};
+        let lastColorGroups = [];
+
+        // Fetch and render venues
+        async function loadVenues() {
+            const res = await fetch('/api/venues');
+            const venues = await res.json();
+            const container = document.getElementById('venueList');
+            container.innerHTML = venues.map(v => {
+                // 图片加载策略：
+                // 1. 尝试加载 venue_{id}.jpg
+                // 2. 如果失败，尝试加载 venue_{id}.png
+                // 3. 如果都失败，显示 Unsplash 占位图
+                const jpgPath = `/static/images/venue_${v.id}.jpg`;
+                const pngPath = `/static/images/venue_${v.id}.png`;
+                const placeholderImage = `https://images.unsplash.com/photo-1546519156-d5013ad88db3?w=500&auto=format`;
+                
+                return `
+                <div class="card bg-white shadow-xl hover:shadow-2xl transition-all border border-gray-100">
+                    <figure class="px-6 pt-6">
+                        <img src="${jpgPath}" 
+                             onerror="if(this.src.endsWith('.jpg')){this.src='${pngPath}'}else{this.src='${placeholderImage}'}"
+                             alt="${v.name}" 
+                             class="rounded-2xl h-48 w-full object-cover" />
+                    </figure>
+                    <div class="card-body">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h2 class="card-title text-2xl">${v.name}</h2>
+                                <p class="text-gray-500">${v.type} | 容纳: ${v.capacity}人</p>
+                            </div>
+                            <div class="badge badge-secondary badge-lg">¥${v.price}/小时</div>
+                        </div>
+                        <p class="mt-4 text-gray-600 line-clamp-2">${v.description || '暂无描述'}</p>
+                        <div class="card-actions justify-end mt-6">
+                            <button onclick="openReserveModal(${v.id}, '${v.name}')" class="btn btn-primary w-full">立即预约</button>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function openReserveModal(id, name) {
+            if (!currentUser) {
+                alert('请先登录！');
+                toggleAuthView('login');
+                loginModal.showModal();
+                return;
+            }
+            document.getElementById('modalVenueId').value = id;
+            document.getElementById('modalVenueName').innerText = name;
+            
+            // 设置时间限制：不得早于当前时间
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const minDateTime = `${year}-${month}-${day}T${hours}:${minutes}`;
+            
+            document.getElementById('startTime').min = minDateTime;
+            document.getElementById('endTime').min = minDateTime;
+            
+            reserveModal.showModal();
+        }
+
+        // Toggle Login/Register view
+        function toggleAuthView(view) {
+            const loginView = document.getElementById('loginView');
+            const registerView = document.getElementById('registerView');
+            if (view === 'register') {
+                loginView.classList.add('hidden');
+                registerView.classList.remove('hidden');
+            } else {
+                loginView.classList.remove('hidden');
+                registerView.classList.add('hidden');
+            }
+        }
+
+        // Handle Login
+        document.getElementById('loginForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            if (res.ok) {
+                const user = await res.json();
+                currentUser = user.user;
+                updateUI();
+                loginModal.close();
+                loadReservations();
+            } else {
+                alert('登录失败，请检查用户名和密码');
+            }
+        };
+
+        // Handle Register
+        document.getElementById('registerForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            const res = await fetch('/api/register', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            if (res.ok) {
+                alert('注册成功，请登录！');
+                toggleAuthView('login');
+            } else {
+                const err = await res.json();
+                alert(err.error || '注册失败');
+            }
+        };
+
+        // Handle Logout
+        async function logout() {
+            await fetch('/api/logout', {method: 'POST'});
+            currentUser = null;
+            updateUI();
+        }
+
+        // Update UI based on auth state
+        function updateUI() {
+            const loginBtn = document.getElementById('loginBtn');
+            const userInfo = document.getElementById('userInfo');
+            const welcomeMsg = document.getElementById('welcomeMsg');
+            const reservationsSection = document.getElementById('reservationsSection');
+            const adminPanel = document.getElementById('adminPanel');
+            const adminPermissionsText = document.getElementById('adminPermissionsText');
+            const coloringSection = document.getElementById('coloringSection');
+
+            if (currentUser) {
+                loginBtn.classList.add('hidden');
+                userInfo.classList.remove('hidden');
+                welcomeMsg.innerText = `您好, ${currentUser.username}${currentUser.role === 'admin' ? ' (管理员)' : ''}`;
+                reservationsSection.classList.remove('hidden');
+                if (currentUser.role === 'admin') {
+                    adminPanel.classList.remove('hidden');
+                    const permissions = (currentUser.permissions || []).join(' / ');
+                    adminPermissionsText.innerText = `管理员权限：${permissions}`;
+                    if (lastColorGroups.length > 0) {
+                        coloringSection.classList.remove('hidden');
+                    }
+                }
+            } else {
+                loginBtn.classList.remove('hidden');
+                userInfo.classList.add('hidden');
+                reservationsSection.classList.add('hidden');
+                adminPanel.classList.add('hidden');
+                coloringSection.classList.add('hidden');
+            }
+        }
+
+        // Load Reservations
+        async function loadReservations() {
+            if (!currentUser) return;
+            const res = await fetch('/api/reservations');
+            const reservations = await res.json();
+            const container = document.getElementById('reservationList');
+            container.innerHTML = reservations.map(r => `
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="font-bold">${r.venue_name || r.venue_id}</td>
+                    <td>${new Date(r.start_time).toLocaleString()}</td>
+                    <td>${new Date(r.end_time).toLocaleString()}</td>
+                    <td>${renderColorBadge(r.id)}</td>
+                    <td>
+                        <span class="badge ${getStatusBadge(r.status)} p-3">${r.status}</span>
+                    </td>
+                    <td>
+                        <button class="btn btn-ghost btn-xs text-error">取消</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function getColorHex(colorId) {
+            const palette = ['#6366f1', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#8b5cf6', '#84cc16', '#ef4444'];
+            return palette[(colorId - 1) % palette.length];
+        }
+
+        function renderColorBadge(reservationId) {
+            const colorId = lastAssignment[String(reservationId)] || lastAssignment[reservationId];
+            if (!colorId) return '<span class="text-xs text-gray-400">未着色</span>';
+            const color = getColorHex(colorId);
+            return `
+                <span class="badge badge-outline gap-2">
+                    <span class="color-chip" style="background:${color}"></span>
+                    颜色 ${colorId}
+                </span>
+            `;
+        }
+
+        function renderColorGroups(graph = {nodes: 0, edges: 0}) {
+            const coloringSection = document.getElementById('coloringSection');
+            const graphStats = document.getElementById('graphStats');
+            const groups = document.getElementById('coloringGroups');
+
+            if (!currentUser || currentUser.role !== 'admin' || !lastColorGroups.length) {
+                coloringSection.classList.add('hidden');
+                return;
+            }
+
+            graphStats.innerText = `冲突图规模：${graph.nodes} 个预约节点，${graph.edges} 条冲突边。`;
+            groups.innerHTML = lastColorGroups.map(group => {
+                const color = getColorHex(group.color_id);
+                const items = group.reservations.map(item => `
+                    <li class="text-sm text-gray-700">预约 #${item.reservation_id}（场地ID ${item.venue_id}）</li>
+                `).join('');
+                return `
+                    <div class="border border-gray-100 rounded-xl p-4">
+                        <div class="font-semibold mb-2 flex items-center gap-2">
+                            <span class="color-chip" style="background:${color}"></span>
+                            颜色 ${group.color_id}（互不冲突组）
+                        </div>
+                        <ul class="list-disc pl-6">${items}</ul>
+                    </div>
+                `;
+            }).join('');
+
+            coloringSection.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function getStatusBadge(status) {
+            switch(status) {
+                case 'confirmed': return 'badge-success';
+                case 'pending': return 'badge-warning';
+                case 'cancelled': return 'badge-error';
+                default: return 'badge-ghost';
+            }
+        }
+
+        // Handle Reservation Submission
+        document.getElementById('reserveForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            
+            // 前端校验逻辑
+            const start = new Date(startTime);
+            const end = new Date(endTime);
+            const now = new Date();
+            
+            if (start < now) {
+                alert('预约开始时间不得早于当前时间！');
+                return;
+            }
+            if (end <= start) {
+                alert('结束时间必须晚于开始时间！');
+                return;
+            }
+            
+            const data = {
+                venue_id: document.getElementById('modalVenueId').value,
+                start_time: startTime,
+                end_time: endTime
+            };
+            const res = await fetch('/api/reserve', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            if (res.ok) {
+                alert('预约申请已提交，等待管理员审核（或使用智能分配确认）');
+                reserveModal.close();
+                loadReservations();
+            } else {
+                const err = await res.json();
+                alert(err.error || '预约失败');
+            }
+        };
+
+        // Admin Auto Assign
+        async function autoAssign() {
+            const res = await fetch('/api/admin/auto-assign', {method: 'POST'});
+            const result = await res.json();
+            alert(result.message);
+            lastAssignment = result.assignment || {};
+            lastColorGroups = result.groups || [];
+            renderColorGroups(result.graph || {nodes: 0, edges: 0});
+            loadReservations();
+        }
+
+        async function restoreSession() {
+            const res = await fetch('/api/me');
+            if (!res.ok) return;
+            const data = await res.json();
+            currentUser = data.user;
+            updateUI();
+            if (currentUser) {
+                loadReservations();
+            }
+        }
+
+        // Initial load
+        loadVenues();
+        restoreSession();
+    </script>
+</body>
+</html>
